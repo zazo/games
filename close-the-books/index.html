@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Close the Books: a month-end close game by Anthony Zazo</title>
+<meta name="description" content="Reconcile the bank to NetSuite before the close runs late. Match transactions, catch duplicates and fix the problems. Built by Anthony Zazo with Claude.">
+<meta name="theme-color" content="#111111">
+<meta property="og:title" content="Close the Books">
+<meta property="og:description" content="A month-end close game. Can you close by Day 3?">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://anthony.business/">
+<meta property="og:image" content="https://anthony.business/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Close the Books: a month-end close game by Anthony Zazo. Can you close by Day 3?">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://anthony.business/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23111111'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%231F8F3A'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Jost:wght@400;600&family=Permanent+Marker&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #111111; --paper: #EFE8DC; --white: #FFFFFF; --pink: #F27FB2;
+    --green: #1F8F3A; --green-ink: #146C2B; --cobalt: #1E40E6;
+    --muted: #5F5D58; --muted-dark: #A8A39A;
+    --display: "Archivo Black", "Arial Black", sans-serif;
+    --body: "Jost", Futura, Avenir, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--paper); color: var(--ink); font-family: var(--body); }
+  body { overflow: hidden; -webkit-tap-highlight-color: transparent; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible, a:focus-visible { outline: 3px solid var(--cobalt); outline-offset: 2px; }
+  #app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+
+  /* HUD */
+  #hud { display: flex; align-items: center; gap: 16px; background: var(--ink); color: var(--paper);
+    padding: 8px 16px; padding-top: max(8px, env(safe-area-inset-top)); }
+  .brand { font-family: var(--display); font-size: 20px; letter-spacing: -0.02em; line-height: .9; white-space: nowrap; }
+  #helpBtn { flex: none; border: 2px solid var(--paper); background: transparent; color: var(--paper);
+    font-weight: 600; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; padding: 6px 10px; }
+  #helpBtn:hover { background: var(--paper); color: var(--ink); }
+  #helpBtn:focus-visible { outline-color: var(--pink); }
+  #helpBtn .short { display: none; }
+  .stats { display: flex; gap: 22px; margin-left: auto; }
+  .stats div { display: flex; flex-direction: column; align-items: flex-end; position: relative; }
+  .stats dt { font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted-dark); }
+  .stats dd { font-family: var(--display); font-size: 20px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  #sDay { color: var(--pink); }
+  .pen { position: absolute; right: 0; top: 100%; font-weight: 600; font-size: 13px; color: var(--pink); white-space: nowrap;
+    opacity: 0; transition: opacity 160ms ease-out; pointer-events: none; }
+  .pen.show { opacity: 1; }
+
+  /* Board */
+  #board { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 980px; margin: 0 auto; padding: 16px 16px 24px; }
+  .colhead { position: sticky; top: 0; z-index: 2; padding: 10px 12px; font-family: var(--display); font-size: 18px;
+    letter-spacing: -0.01em; text-transform: uppercase; display: flex; justify-content: space-between; align-items: baseline; }
+  .colhead small { font-family: var(--body); font-weight: 600; font-size: 12px; letter-spacing: .1em; }
+  #bankHead { background: var(--ink); color: var(--paper); }
+  #nsHead { background: var(--cobalt); color: var(--white); }
+  .list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+  .row { width: 100%; text-align: left; border: 2px solid var(--ink); background: var(--paper); padding: 10px 12px;
+    display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; transition: background 120ms ease-out, color 120ms ease-out, opacity 180ms ease-out; }
+  .row:hover { background: #E4DCCD; }
+  .row .d { grid-column: 1 / -1; font-weight: 600; font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
+  .row .dt { font-size: 13px; color: var(--muted); align-self: end; }
+  .row .amt { font-family: var(--display); font-size: 17px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  .row .amt.in { color: var(--green-ink); }
+  .row.sel { background: var(--ink); color: var(--paper); }
+  .row.sel .dt { color: var(--muted-dark); }
+  .row.sel .amt.in { color: var(--pink); }
+  .row.off { outline: 4px dashed var(--pink); outline-offset: 2px; }
+  .row.bad { background: var(--pink); color: var(--ink); }
+  .row.good { background: var(--green); color: var(--ink); }
+  .row.good .dt, .row.good .amt.in { color: var(--ink); }
+  .row.gone { opacity: 0; }
+  .row.out { border-style: dashed; cursor: default; }
+  .row .stamp { grid-column: 1 / -1; justify-self: start; font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase;
+    border: 2px solid var(--ink); padding: 0 6px; margin-top: 4px; }
+
+  /* Bar */
+  #bar { border-top: 2px solid var(--ink); background: var(--paper); padding: 8px 16px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  #hint { font-size: 15px; font-weight: 600; text-align: center; min-height: 22px; margin-bottom: 8px; }
+  #hint.warn { color: var(--ink); background: var(--pink); padding: 2px 8px; }
+  .acts { display: flex; gap: 8px; max-width: 980px; margin: 0 auto; }
+  .btn { border: 2px solid var(--ink); background: transparent; padding: 12px 14px; font-weight: 600;
+    font-size: 14px; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; display: inline-flex;
+    align-items: center; justify-content: center; gap: 6px; transition: background 120ms ease-out, color 120ms ease-out; }
+  .acts .btn { flex: 1; }
+  .btn:hover { background: var(--ink); color: var(--paper); }
+  .btn.primary { background: var(--cobalt); color: var(--white); }
+  .btn.primary:hover { background: var(--ink); }
+  .btn:disabled { opacity: .35; cursor: default; }
+  .btn:disabled:hover { background: transparent; color: var(--ink); }
+  .btn.primary:disabled:hover { background: var(--cobalt); color: var(--white); }
+
+  #toast { position: fixed; left: 50%; bottom: calc(118px + env(safe-area-inset-bottom)); transform: translateX(-50%); max-width: min(92%, 560px); z-index: 5;
+    background: var(--ink); color: var(--paper); padding: 10px 16px; font-weight: 600; font-size: 15px; line-height: 1.35;
+    text-align: center; opacity: 0; transition: opacity 160ms ease-out; pointer-events: none; }
+  #toast.show { opacity: 1; }
+
+  @media (max-width: 760px) {
+    #hud { padding: 8px 10px; gap: 10px; }
+    .brand { display: none; }
+    #helpBtn { padding: 4px 9px; font-size: 15px; }
+    #helpBtn .long { display: none; } #helpBtn .short { display: inline; }
+    .stats { gap: 0; margin: 0; flex: 1; justify-content: space-between; }
+    .stats dt { font-size: 10px; letter-spacing: .08em; }
+    .stats dd { font-size: 17px; }
+    .cols { gap: 8px; padding: 8px 8px 16px; }
+    .colhead { font-size: 14px; padding: 8px; flex-direction: column; gap: 0; }
+    .colhead small { font-size: 10px; }
+    .row { padding: 8px; grid-template-columns: 1fr; }
+    .row .d { font-size: 13px; }
+    .row .dt { font-size: 12px; }
+    .row .amt { font-size: 15px; text-align: left; }
+    #bar { padding: 8px; }
+    #hint { font-size: 13px; }
+    .btn { padding: 12px 6px; font-size: 13px; letter-spacing: .04em; }
+  }
+
+  /* Overlays */
+  .overlay { position: fixed; inset: 0; background: rgba(17,17,17,.72); display: none; overflow-y: auto; padding: 24px 16px; z-index: 10; }
+  .overlay.show { display: block; }
+  .card { background: var(--paper); border: 2px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); max-width: 580px; margin: 0 auto; padding: 32px; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; border: 2px solid var(--ink); padding: 2px 8px; }
+  .card h1 { font-family: var(--display); font-size: clamp(48px, 13vw, 88px); line-height: .9; letter-spacing: -0.02em; margin: 16px 0 20px; }
+  .card h2 { font-family: var(--display); font-size: clamp(32px, 9vw, 52px); line-height: .9; letter-spacing: -0.02em; margin: 16px 0; text-transform: uppercase; }
+  .card h3 { font-family: var(--display); font-size: 22px; letter-spacing: -0.02em; text-transform: uppercase; margin: 24px 0 6px; }
+  .card p { font-size: 17px; line-height: 1.5; margin-bottom: 12px; }
+  .card .small { font-size: 14px; color: var(--muted); }
+  .hand { display: inline-block; font-family: "Permanent Marker", "Comic Sans MS", cursive; font-size: .34em; letter-spacing: 0;
+    color: var(--ink); background: var(--pink); padding: 2px 10px; transform: rotate(-5deg); vertical-align: top; margin: .2em 0 0 .3em; white-space: nowrap; }
+  .probs { list-style: none; margin: 12px 0; border-top: 2px solid var(--ink); }
+  .probs li { padding: 10px 0; border-bottom: 2px solid var(--ink); font-size: 16px; line-height: 1.4; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; }
+  .probs b { font-weight: 600; }
+  .probs .do { font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; border: 2px solid var(--ink); padding: 2px 8px; white-space: nowrap; }
+  .probs .do.leave { border-style: dashed; }
+  .steps { list-style: none; counter-reset: s; margin: 8px 0 16px; }
+  .steps li { counter-increment: s; position: relative; padding: 6px 0 6px 40px; font-size: 16px; line-height: 1.45; }
+  .steps li::before { content: counter(s); position: absolute; left: 0; top: 6px; width: 28px; height: 28px; background: var(--ink);
+    color: var(--paper); font-family: var(--display); font-size: 15px; display: flex; align-items: center; justify-content: center; }
+  .tips { list-style: none; margin: 8px 0; }
+  .tips li { padding: 6px 0 6px 22px; position: relative; font-size: 16px; line-height: 1.45; }
+  .tips li::before { content: ""; position: absolute; left: 0; top: 13px; width: 10px; height: 10px; background: var(--cobalt); }
+  .cta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
+  .cta .btn.primary { padding: 14px 28px; font-size: 16px; }
+  .score { display: flex; align-items: flex-end; gap: 16px; margin: 8px 0 4px; }
+  .score.crowned { margin-top: 52px; }
+  .score .num { position: relative; font-family: var(--display); font-size: clamp(72px, 22vw, 120px); line-height: .85; letter-spacing: -0.03em; }
+  .score .crown { position: absolute; left: 6%; top: -50px; transform: rotate(-6deg); width: 90px; height: 48px; display: none; }
+  .score .lbl { font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; padding-bottom: 8px; }
+  .verdict { font-weight: 600; }
+  .mini { display: grid; grid-template-columns: repeat(4, 1fr); border: 2px solid var(--ink); margin: 16px 0; }
+  .mini div { padding: 8px; border-right: 2px solid var(--ink); }
+  .mini div:last-child { border-right: 0; }
+  .mini dt { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .mini dd { font-family: var(--display); font-size: 18px; font-variant-numeric: tabular-nums; }
+  .real { background: var(--ink); color: var(--paper); padding: 24px; margin: 20px -8px 0; }
+  .real .tag { border-color: var(--paper); }
+  .real p { margin: 12px 0 8px; }
+  .real ul { list-style: none; }
+  .real li { padding: 8px 0 8px 22px; position: relative; font-size: 16px; line-height: 1.45; border-top: 1px solid #333; }
+  .real li::before { content: ""; position: absolute; left: 0; top: 15px; width: 10px; height: 10px; background: var(--pink); }
+  .real a { color: var(--pink); text-underline-offset: 2px; }
+  .real a:hover { color: var(--paper); }
+  .foot { margin-top: 16px; font-size: 13px; color: var(--muted); }
+  .foot a { color: var(--cobalt); text-underline-offset: 2px; }
+  @media (max-width: 520px) {
+    .card { padding: 22px; }
+    .mini { grid-template-columns: repeat(2, 1fr); }
+    .mini div:nth-child(2) { border-right: 0; }
+    .mini div:nth-child(-n+2) { border-bottom: 2px solid var(--ink); }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="brand">CLOSE THE<br>BOOKS</div>
+    <button id="helpBtn" aria-label="How to play"><span class="long">How to play</span><span class="short">?</span></button>
+    <dl class="stats">
+      <div><dt>Day</dt><dd id="sDay">1</dd></div>
+      <div><dt>Time</dt><dd id="sTime">0:00</dd><span class="pen" id="pen">+10 sec</span></div>
+      <div><dt>Accuracy</dt><dd id="sAcc">–</dd></div>
+      <div><dt>Batch</dt><dd id="sBatch">1/5</dd></div>
+    </dl>
+  </header>
+
+  <main id="board">
+    <div class="cols">
+      <section aria-labelledby="bankHead">
+        <h2 class="colhead" id="bankHead">Bank statement <small id="bankLeft"></small></h2>
+        <div class="list" id="bankList"></div>
+      </section>
+      <section aria-labelledby="nsHead">
+        <h2 class="colhead" id="nsHead">NetSuite <small id="nsLeft"></small></h2>
+        <div class="list" id="nsList"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer id="bar">
+    <div id="hint" role="status"></div>
+    <div class="acts">
+      <button class="btn" id="createBtn" disabled>Create</button>
+      <button class="btn" id="invBtn" disabled>Investigate</button>
+      <button class="btn" id="flagBtn" disabled>Flag</button>
+    </div>
+  </footer>
+</div>
+<div id="toast" role="status"></div>
+
+<!-- Intro -->
+<div class="overlay show" id="intro">
+  <div class="card">
+    <span class="tag">A month-end close game by Anthony Zazo</span>
+    <h1>CLOSE THE<br>BOOKS<span class="hand">by Day 3?</span></h1>
+    <p>It's month-end. Reconcile the bank statement to NetSuite before the close runs late.</p>
+    <p>Tap a bank line, then the NetSuite line that matches it. Some lines have problems that need a different move.</p>
+    <ul class="probs" id="introProbs"></ul>
+    <p class="small">Every 45 seconds is one day of close. Mistakes add 10 seconds. Close all 5 batches, and your score is the day you finish on.</p>
+    <div class="cta"><button class="btn primary" id="playBtn">Start the close</button><button class="btn" id="introHelp">How to play</button></div>
+    <p class="foot">Built by Anthony Zazo with Claude. <a href="https://anthonyzazo.com">anthonyzazo.com</a></p>
+  </div>
+</div>
+
+<!-- How to play -->
+<div class="overlay" id="help" role="dialog" aria-labelledby="helpTitle">
+  <div class="card">
+    <span class="tag">Clock paused</span>
+    <h2 id="helpTitle">How to play</h2>
+    <p>Reconcile 5 batches of transactions. The faster and cleaner you go, the earlier you close.</p>
+    <ol class="steps">
+      <li>Tap a line on the bank statement.</li>
+      <li>Tap the NetSuite line with the same amount. Correct matches clear both lines.</li>
+      <li>If a line has a problem, select it and use the buttons at the bottom instead.</li>
+      <li>Clear every bank line in the batch to move to the next one.</li>
+    </ol>
+    <h3>The problems</h3>
+    <ul class="probs" id="helpProbs"></ul>
+    <h3>Scoring</h3>
+    <p>Every 45 seconds is one day of close. A wrong match or wrong button adds 10 seconds. Your score is the day you close on. Accuracy is the share of your moves that were right.</p>
+    <h3>Tips</h3>
+    <ul class="tips">
+      <li>Match by amount first. Bank descriptions are short and shouty, and NetSuite's are longer.</li>
+      <li>Checks show only a number at the bank. Find the same check number in NetSuite.</li>
+      <li>If two amounts are close, subtract them. A difference that divides evenly by 9 usually means two digits got swapped.</li>
+      <li>Matching never costs you time when the amounts are just off. Try it, then Investigate.</li>
+    </ul>
+    <div class="cta"><button class="btn primary" id="helpClose">Back to the close</button></div>
+  </div>
+</div>
+
+<!-- End -->
+<div class="overlay" id="end">
+  <div class="card">
+    <span class="tag" id="eTag">Books closed</span>
+    <h2 id="eTitle"></h2>
+    <div class="score" id="eScore">
+      <div class="num"><svg class="crown" id="crown" viewBox="0 0 90 48" aria-hidden="true"><path d="M8 42 L12 10 L30 30 L45 4 L58 30 L78 8 L82 42 Z" fill="none" stroke="#111" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M10 44 L84 42" stroke="#111" stroke-width="4" stroke-linecap="round"/></svg><span id="eDay"></span></div>
+      <div class="lbl">Close day</div>
+    </div>
+    <p class="verdict" id="eVerdict"></p>
+    <dl class="mini">
+      <div><dt>Time</dt><dd id="eTime"></dd></div>
+      <div><dt>Accuracy</dt><dd id="eAcc"></dd></div>
+      <div><dt>Mistakes</dt><dd id="eMis"></dd></div>
+      <div><dt>Best</dt><dd id="eBest"></dd></div>
+    </dl>
+    <div class="cta"><button class="btn primary" id="againBtn">Close another month</button></div>
+    <div class="real">
+      <span class="tag">The real version</span>
+      <p>I have 11 years of hands-on NetSuite ownership, most recently as the sole admin at a national industrial plastics distributor. A few things from that work:</p>
+      <ul>
+        <li>In 2025 I led a project connecting our bank and NetSuite for bank payments, reconciliation, reporting and controls. It cut manual work in AP.</li>
+        <li>After a 2020 acquisition, I built monthly financial reports the parent company could upload into its own ERP. That saved hours of manual work every month and avoided paying for integration software.</li>
+        <li>I tested every NetSuite release, twice a year, before and after go-live.</li>
+      </ul>
+      <p><a href="https://anthonyzazo.com">See my work at anthonyzazo.com</a> · <a href="https://www.linkedin.com/in/anthonyzazo">LinkedIn</a></p>
+    </div>
+    <p class="foot">Built with Claude as one HTML file. Also try my marketing game, <a href="https://anthony.marketing">Funnel Defense</a>.</p>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const DAY_SEC = 45, PENALTY = 10, BEST_KEY = "closeTheBooksBest";
+
+  const PROBLEMS = [
+    ["Bank fee or interest", "It's at the bank but not in NetSuite yet.", "Create"],
+    ["Unrecorded deposit", "A customer paid, but nobody entered it.", "Create"],
+    ["Amount doesn't match", "Same transaction, different amount in NetSuite.", "Investigate"],
+    ["Duplicate payment", "The same bill payment is in NetSuite twice. Match one.", "Flag the extra"],
+    ["Outstanding check", "In NetSuite, but it hasn't cleared the bank yet.", "Leave it"]
+  ];
+  for (const listId of ["introProbs", "helpProbs"]) {
+    PROBLEMS.forEach(([n, d, a]) => {
+      const li = document.createElement("li");
+      li.innerHTML = `<span><b>${n}</b><br>${d}</span><span class="do${a === "Leave it" ? " leave" : ""}">${a}</span>`;
+      $(listId).appendChild(li);
+    });
+  }
+
+  // ---------- Data ----------
+  const VENDORS = ["Pacific Resin Co.", "Mesa Fabrication", "Coronado Tooling", "Bayside Supply", "Delmar Freight",
+    "Point Loma Packaging", "Kearny Office Supply", "Mission Valley Signs", "Escondido Metals", "Rancho Industrial"];
+  const CUSTOMERS = ["Torrey Aerospace", "Otay Data Centers", "Encinitas Labs", "Carlsbad Marine", "Sorrento Robotics",
+    "Poway Medical", "La Jolla Optics", "Chula Vista Transit", "Oceanside Builders", "Miramar Defense Systems"];
+  const FEES = [["MONTHLY SERVICE FEE", -35], ["WIRE TRANSFER FEE", -25], ["ACH BATCH FEE", -15], ["INTEREST EARNED", 4.12], ["RETURNED ITEM FEE", -12]];
+  const BATCHES = [
+    { normal: 5, fee: 0, dep: 0, off: 0, dup: 0, out: 0 },
+    { normal: 5, fee: 1, dep: 0, off: 0, dup: 0, out: 0,
+      msg: "New: a bank fee. NetSuite doesn't have it yet. Select it and tap Create." },
+    { normal: 4, fee: 0, dep: 1, off: 1, dup: 0, out: 0,
+      msg: "New: a deposit nobody recorded (Create it), and one amount that doesn't match. Try matching it." },
+    { normal: 4, fee: 1, dep: 0, off: 0, dup: 1, out: 1,
+      msg: "New: a bill payment entered twice in NetSuite (Flag the extra), and a check that hasn't cleared (leave it)." },
+    { normal: 4, fee: 1, dep: 1, off: 1, dup: 1, out: 1,
+      msg: "Last batch. Every problem at once." }
+  ];
+
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const ri = (a, b) => Math.floor(rnd(a, b + 1));
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+  const shuffle = arr => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
+  const cents = n => Math.round(n * 100) / 100;
+  const money = n => (n < 0 ? "–" : "+") + "$" + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const upper = s => s.toUpperCase().replace(/[.,]/g, "");
+  const dateStr = d => "11/" + String(d).padStart(2, "0");
+
+  function swapDigits(amount) { // transposition error: swap two adjacent different digits in the dollar part
+    const [dollars, c] = Math.abs(amount).toFixed(2).split(".");
+    const ds = dollars.split("");
+    const spots = [];
+    for (let i = 0; i < ds.length - 1; i++) if (ds[i] !== ds[i + 1] && !(i === 0 && ds[i + 1] === "0")) spots.push(i);
+    if (!spots.length) return null;
+    const i = pick(spots); [ds[i], ds[i + 1]] = [ds[i + 1], ds[i]];
+    return Math.sign(amount) * parseFloat(ds.join("") + "." + c);
+  }
+
+  let uid = 0, checkNo = 10480, invNo = 10420;
+  function makeBatch(spec, day0) {
+    const bank = [], ns = [], used = new Set();
+    const amount = (lo, hi, sign) => { let a; do { a = sign * cents(rnd(lo, hi)); } while (used.has(Math.abs(a))); used.add(Math.abs(a)); return a; };
+    const usedNames = new Set();
+    const name = pool => { let n; do { n = pick(pool); } while (usedNames.has(n) && usedNames.size < pool.length); usedNames.add(n); return n; };
+    const day = () => ri(day0, day0 + 5);
+    const add = (side, o) => { const l = { id: ++uid, side, done: false, ...o }; (side === "bank" ? bank : ns).push(l); return l; };
+
+    const mix = shuffle(["customer", "ach", "check", "card", "customer", "ach"]);
+    let mi = 0;
+    const normalPair = (kind = "pair") => {
+      const t = mix[mi++ % mix.length];
+      const d = day(), lag = ri(0, 2), pid = ++uid;
+      if (t === "ach") {
+        const v = name(VENDORS), a = amount(250, 9500, -1);
+        add("bank", { kind, pid, desc: "ACH DEBIT " + upper(v), date: d + lag, amt: a });
+        return add("ns", { kind, pid, desc: "Bill Payment · " + v, date: d, amt: a });
+      }
+      if (t === "check") {
+        const v = name(VENDORS), a = amount(120, 4800, -1), no = ++checkNo;
+        add("bank", { kind, pid, desc: "CHECK " + no, date: d + lag + 1, amt: a });
+        return add("ns", { kind, pid, desc: "Check #" + no + " · " + v, date: d, amt: a });
+      }
+      if (t === "card") {
+        const a = amount(800, 6500, 1), b = ri(1100, 1199);
+        add("bank", { kind, pid, desc: "CARD SETTLEMENT " + b, date: d + 1, amt: a });
+        return add("ns", { kind, pid, desc: "Deposit · Card batch " + b, date: d, amt: a });
+      }
+      const c = name(CUSTOMERS), a = amount(1500, 24000, 1), inv = ++invNo;
+      add("bank", { kind, pid, desc: "DEPOSIT " + upper(c), date: d + lag, amt: a });
+      return add("ns", { kind, pid, desc: "Customer Payment · INV-" + inv + " · " + c, date: d, amt: a });
+    };
+
+    for (let i = 0; i < spec.normal; i++) normalPair();
+    for (let i = 0; i < spec.fee; i++) { const [f, a] = pick(FEES); add("bank", { kind: "create", desc: f, date: ri(day0 + 3, 30), amt: a }); }
+    for (let i = 0; i < spec.dep; i++) { const c = name(CUSTOMERS); add("bank", { kind: "create", desc: "DEPOSIT " + upper(c), date: day(), amt: amount(900, 12000, 1) }); }
+    for (let i = 0; i < spec.off; i++) {
+      let a, wrong;
+      do { a = amount(1000, 9800, pick([1, -1])); wrong = swapDigits(a); } while (wrong === null || used.has(Math.abs(wrong)));
+      used.add(Math.abs(wrong));
+      const pid = ++uid, d = day();
+      if (a < 0) { const v = name(VENDORS);
+        add("bank", { kind: "off", pid, desc: "ACH DEBIT " + upper(v), date: d + 1, amt: a });
+        add("ns", { kind: "off", pid, desc: "Bill Payment · " + v, date: d, amt: wrong });
+      } else { const c = name(CUSTOMERS), inv = ++invNo;
+        add("bank", { kind: "off", pid, desc: "DEPOSIT " + upper(c), date: d + 1, amt: a });
+        add("ns", { kind: "off", pid, desc: "Customer Payment · INV-" + inv + " · " + c, date: d, amt: wrong });
+      }
+    }
+    for (let i = 0; i < spec.dup; i++) {
+      const v = name(VENDORS), a = amount(600, 7200, -1), gid = ++uid, d = day();
+      add("bank", { kind: "dupBank", gid, desc: "ACH DEBIT " + upper(v), date: d + 1, amt: a });
+      add("ns", { kind: "dup", gid, desc: "Bill Payment · " + v, date: d, amt: a });
+      add("ns", { kind: "dup", gid, desc: "Bill Payment · " + v, date: d, amt: a });
+    }
+    for (let i = 0; i < spec.out; i++) {
+      const v = name(VENDORS), no = ++checkNo;
+      add("ns", { kind: "out", desc: "Check #" + no + " · " + v, date: ri(27, 30), amt: amount(150, 3800, -1) });
+    }
+    const order = arr => shuffle(arr).sort((x, y) => x.date - y.date);
+    bank.forEach(l => l.date = Math.min(l.date, 30));
+    return { bank: order(bank), ns: order(ns) };
+  }
+
+  // ---------- State ----------
+  let G = null, lastT = 0, raf = 0;
+
+  function newGame() {
+    uid = 0; checkNo = ri(10400, 10900); invNo = ri(10200, 10800);
+    G = { batch: 0, elapsed: 0, penalty: 0, right: 0, wrong: 0, selB: null, selN: null, paused: false, over: false,
+      lines: [], lastDay: 1, busy: false };
+    loadBatch();
+    lastT = performance.now();
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
+    updateHud();
+  }
+
+  function loadBatch() {
+    const spec = BATCHES[G.batch];
+    const b = makeBatch(spec, 1 + G.batch * 4);
+    G.lines = [...b.bank, ...b.ns];
+    G.selB = G.selN = null; G.busy = false;
+    render();
+    if (spec.msg) toast(spec.msg, 6500);
+    setHint();
+    updateHud();
+    $("board").scrollTop = 0;
+  }
+
+  const time = () => G.elapsed + G.penalty;
+  const dayOf = t => Math.floor(t / DAY_SEC) + 1;
+  const fmt = t => Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
+  const acc = () => (G.right + G.wrong) ? Math.round(100 * G.right / (G.right + G.wrong)) : null;
+
+  const DAY_LINES = { 2: "Day 2. Coffee's getting cold.", 3: "Day 3. The controller wants an ETA.", 4: "Day 4. The CFO wants numbers tomorrow.",
+    5: "Day 5. Last day to close on time.", 6: "Day 6. You're late. The CFO has questions." };
+
+  function tick(now) {
+    const dt = Math.min(0.25, (now - lastT) / 1000); lastT = now;
+    if (G && !G.paused && !G.over && !$("intro").classList.contains("show")) G.elapsed += dt;
+    if (G && !G.over) {
+      const d = dayOf(time());
+      if (d > G.lastDay) { G.lastDay = d; if (DAY_LINES[d]) toast(DAY_LINES[d], 3500); }
+      updateHud();
+    }
+    raf = requestAnimationFrame(tick);
+  }
+
+  function updateHud() {
+    $("sDay").textContent = dayOf(time());
+    $("sTime").textContent = fmt(time());
+    const a = acc(); $("sAcc").textContent = a === null ? "–" : a + "%";
+    $("sBatch").textContent = (G.batch + 1) + "/" + BATCHES.length;
+    const open = side => G.lines.filter(l => l.side === side && !l.done && l.kind !== "out").length;
+    $("bankLeft").textContent = open("bank") + " left";
+    $("nsLeft").textContent = open("ns") + " left";
+  }
+
+  // ---------- Rendering ----------
+  function rowEl(l) {
+    const b = document.createElement("button");
+    b.className = "row"; b.dataset.id = l.id;
+    b.innerHTML = `<span class="d"></span><span class="dt">${dateStr(l.date)}</span><span class="amt${l.amt > 0 ? " in" : ""}">${money(l.amt)}</span>`;
+    b.querySelector(".d").textContent = l.desc;
+    b.setAttribute("aria-label", `${l.side === "bank" ? "Bank" : "NetSuite"}: ${l.desc}, ${dateStr(l.date)}, ${money(l.amt)}`);
+    b.addEventListener("click", () => select(l));
+    l.el = b;
+    return b;
+  }
+  function render() {
+    const bl = $("bankList"), nl = $("nsList");
+    bl.innerHTML = ""; nl.innerHTML = "";
+    for (const l of G.lines) (l.side === "bank" ? bl : nl).appendChild(rowEl(l));
+  }
+  function paintSel() {
+    for (const l of G.lines) if (l.el) {
+      l.el.classList.toggle("sel", l === G.selB || l === G.selN);
+      l.el.setAttribute("aria-pressed", String(l === G.selB || l === G.selN));
+    }
+    $("createBtn").disabled = !(G.selB && !G.selN);
+    $("invBtn").disabled = !(G.selB && G.selN);
+    $("flagBtn").disabled = !(G.selN && !G.selB);
+  }
+  function setHint(msg, warn = false) {
+    const h = $("hint");
+    if (!msg) {
+      if (G.selB && G.selN) msg = "Those two don't match yet. Investigate, or tap a line to change your pick.";
+      else if (G.selB) msg = "Now tap its NetSuite match. Not in NetSuite? Tap Create.";
+      else if (G.selN) msg = "Now tap its bank line. Shouldn't be there? Tap Flag.";
+      else msg = "Tap a bank line, then the NetSuite line that matches it.";
+    }
+    h.textContent = msg; h.classList.toggle("warn", warn);
+  }
+
+  let toastTimer = 0;
+  function toast(msg, ms = 3500) {
+    const t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), ms);
+  }
+
+  // ---------- Moves ----------
+  function select(l) {
+    if (!G || G.over || G.busy || l.done || l.kind === "out" && l.stamped) return;
+    for (const x of G.lines) x.el && x.el.classList.remove("off");
+    if (l.side === "bank") G.selB = G.selB === l ? null : l;
+    else G.selN = G.selN === l ? null : l;
+    paintSel();
+    if (G.selB && G.selN) tryMatch(G.selB, G.selN);
+    else setHint();
+  }
+
+  function clearLines(...ls) {
+    G.busy = true;
+    ls.forEach(l => { l.done = true; l.el.classList.remove("sel", "off"); l.el.classList.add("good"); });
+    G.selB = G.selN = null; paintSel();
+    setTimeout(() => {
+      ls.forEach(l => l.el.classList.add("gone"));
+      setTimeout(() => { ls.forEach(l => l.el.remove()); G.busy = false; checkBatch(); }, 180);
+    }, 220);
+  }
+
+  function mistake(msg, ...ls) {
+    G.wrong++; G.penalty += PENALTY;
+    const p = $("pen"); p.classList.add("show"); setTimeout(() => p.classList.remove("show"), 1200);
+    ls.forEach(l => l && l.el && l.el.classList.add("bad"));
+    setTimeout(() => ls.forEach(l => l && l.el && l.el.classList.remove("bad")), 450);
+    G.selB = G.selN = null; paintSel();
+    setHint(msg, true);
+    updateHud();
+  }
+  function right(msg) { G.right++; setHint(msg || null); updateHud(); }
+
+  function tryMatch(b, n) {
+    if (b.kind === "pair" && n.kind === "pair" && b.pid === n.pid) { right("Matched."); clearLines(b, n); return; }
+    if (b.kind === "dupBank" && n.kind === "dup" && n.gid === b.gid) { right("Matched. Check for anything left over."); clearLines(b, n); return; }
+    if (b.kind === "off" && n.kind === "off" && b.pid === n.pid) {
+      const diff = Math.abs(Math.abs(b.amt) - Math.abs(n.amt));
+      b.el.classList.add("off"); n.el.classList.add("off");
+      setHint("Close, but the amounts differ by $" + diff.toLocaleString("en-US", { minimumFractionDigits: 2 }) + ". Don't force it. Tap Investigate.");
+      return;
+    }
+    mistake("Those don't match. Check the amount.", b, n);
+  }
+
+  $("createBtn").addEventListener("click", () => {
+    const b = G.selB; if (!b || G.selN || G.busy) return;
+    if (b.kind === "create") { right(b.amt > 0 && !/INTEREST/.test(b.desc) ? "Deposit created in NetSuite." : "Recorded in NetSuite."); clearLines(b); return; }
+    if (b.kind === "off") return mistake("That one's in NetSuite at a different amount. Match it to compare.", b);
+    mistake("That's already in NetSuite. Find its match.", b);
+  });
+  $("invBtn").addEventListener("click", () => {
+    const b = G.selB, n = G.selN; if (!b || !n || G.busy) return;
+    if (b.kind === "off" && n.kind === "off" && b.pid === n.pid) {
+      right("Found it: two digits were swapped in NetSuite. Fixed and matched.");
+      clearLines(b, n); return;
+    }
+    mistake("Nothing to investigate there. Those lines don't belong together.", b, n);
+  });
+  $("flagBtn").addEventListener("click", () => {
+    const n = G.selN; if (!n || G.selB || G.busy) return;
+    if (n.kind === "dup") {
+      const sib = G.lines.filter(l => l.kind === "dup" && l.gid === n.gid);
+      if (sib.some(l => l.done && l.flagged)) return mistake("You already flagged one. The other matches the bank line.", n);
+      n.flagged = true; right("Flagged. NetSuite had that payment twice."); clearLines(n); return;
+    }
+    if (n.kind === "out") return mistake("That check just hasn't cleared the bank yet. Leave it outstanding.", n);
+    if (n.kind === "off") return mistake("That one has a bank line, but the amount's off. Match it to find out.", n);
+    mistake("That's a real transaction. It matches a bank line.", n);
+  });
+
+  function checkBatch() {
+    const openBank = G.lines.some(l => l.side === "bank" && !l.done);
+    const openDup = G.lines.some(l => l.kind === "dup" && !l.done);
+    if (openBank || openDup) { setHint(); return; }
+    const outs = G.lines.filter(l => l.kind === "out" && !l.done);
+    outs.forEach(l => {
+      l.stamped = true; G.right++;
+      l.el.classList.add("out");
+      const s = document.createElement("span"); s.className = "stamp"; s.textContent = "Left outstanding: correct"; l.el.appendChild(s);
+    });
+    G.busy = true;
+    const last = G.batch >= BATCHES.length - 1;
+    setHint(last ? "All 5 batches reconciled." : "Batch " + (G.batch + 1) + " reconciled.");
+    updateHud();
+    setTimeout(() => {
+      if (last) return endGame();
+      G.batch++; loadBatch();
+    }, outs.length ? 1500 : 700);
+  }
+
+  // ---------- End ----------
+  function endGame() {
+    G.over = true;
+    const t = time(), d = dayOf(t), a = acc() ?? 100;
+    let best = null; try { best = JSON.parse(localStorage.getItem(BEST_KEY) || "null"); } catch (e) {}
+    if (!best || t < best.t) { best = { t, d }; try { localStorage.setItem(BEST_KEY, JSON.stringify(best)); } catch (e) {} }
+    $("eTitle").textContent = d <= 5 ? "Closed on Day " + d + "." : "Closed late, on Day " + d + ".";
+    $("eTag").textContent = d <= 5 ? "Books closed" : "Books closed late";
+    $("eDay").textContent = "DAY " + d;
+    const crowned = d <= 3 && a >= 90;
+    $("crown").style.display = crowned ? "block" : "none";
+    $("eScore").classList.toggle("crowned", crowned);
+    $("eVerdict").textContent = crowned ? "Fast and clean. That's the job."
+      : d <= 3 ? "Fast, but " + G.wrong + " mistakes. Clean books matter as much as speed."
+      : d <= 5 ? "On time. Speed comes from spotting each problem on sight."
+      : "The CFO noticed. Try again: clear the easy matches first, then the problems.";
+    $("eTime").textContent = fmt(t);
+    $("eAcc").textContent = a + "%";
+    $("eMis").textContent = G.wrong;
+    $("eBest").textContent = "Day " + best.d;
+    setTimeout(() => { $("end").classList.add("show"); $("end").scrollTop = 0; $("againBtn").focus({ preventScroll: true }); }, 400);
+  }
+
+  // ---------- Overlays ----------
+  $("playBtn").addEventListener("click", () => { $("intro").classList.remove("show"); newGame(); });
+  $("againBtn").addEventListener("click", () => { $("end").classList.remove("show"); newGame(); });
+  let helpFrom = null;
+  function openHelp() {
+    helpFrom = document.activeElement;
+    if (G) G.paused = true;
+    $("help").classList.add("show"); $("help").scrollTop = 0; $("helpClose").focus({ preventScroll: true });
+  }
+  function closeHelp() {
+    $("help").classList.remove("show");
+    if (G) G.paused = false;
+    if (helpFrom && helpFrom !== document.body && helpFrom.focus) helpFrom.focus(); else $("helpClose").blur();
+  }
+  $("helpBtn").addEventListener("click", openHelp);
+  $("introHelp").addEventListener("click", openHelp);
+  $("helpClose").addEventListener("click", closeHelp);
+  $("help").addEventListener("click", e => { if (e.target === $("help")) closeHelp(); });
+  addEventListener("keydown", e => {
+    if ($("help").classList.contains("show")) { if (e.key === "Escape") closeHelp(); return; }
+    if (e.key === "Escape" && G && !G.over) { G.selB = G.selN = null; paintSel(); setHint(); }
+  });
+  document.addEventListener("visibilitychange", () => { if (document.hidden && G && G.lines.length && !G.over && !$("help").classList.contains("show") && !$("end").classList.contains("show")) openHelp(); });
+
+  // Background board behind the intro
+  G = { batch: 0, elapsed: 0, penalty: 0, right: 0, wrong: 0, lines: [], lastDay: 1 };
+  updateHud(); setHint();
+})();
+</script>
+<script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments);};</script>
+<script defer src="/43c5ae7894750819/script.js"></script>
+</body>
+</html>

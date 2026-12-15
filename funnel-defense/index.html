@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Funnel Defense: a marketing game by Anthony Zazo</title>
+<meta name="description" content="A tower defense game about ad budgets. Spend on channels, convert leads, and see if you can beat 4x ROAS. Built by Anthony Zazo with Claude.">
+<meta name="theme-color" content="#111111">
+<meta property="og:title" content="Funnel Defense">
+<meta property="og:description" content="A tower defense game about ad budgets. Can you beat 4x ROAS?">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://anthony.marketing/">
+<meta property="og:image" content="https://anthony.marketing/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Funnel Defense: a marketing game by Anthony Zazo. Can you beat 4x ROAS?">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://anthony.marketing/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23111111'/%3E%3Crect x='7' y='7' width='18' height='18' fill='%231E40E6'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Jost:wght@400;600&family=Permanent+Marker&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #111111; --paper: #EFE8DC; --white: #FFFFFF; --pink: #F27FB2;
+    --green: #1F8F3A; --green-ink: #146C2B; --cobalt: #1E40E6;
+    --muted: #5F5D58; --muted-dark: #A8A39A;
+    --display: "Archivo Black", "Arial Black", sans-serif;
+    --body: "Jost", Futura, Avenir, sans-serif;
+    --hand: "Permanent Marker", "Comic Sans MS", cursive;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--paper); color: var(--ink); font-family: var(--body); }
+  body { overflow: hidden; -webkit-tap-highlight-color: transparent; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible, a:focus-visible { outline: 3px solid var(--cobalt); outline-offset: 2px; }
+
+  #app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+
+  /* HUD */
+  #hud { display: flex; align-items: center; gap: 16px; background: var(--ink); color: var(--paper);
+    padding: 8px 16px; padding-top: max(8px, env(safe-area-inset-top)); }
+  .brand { font-family: var(--display); font-size: 20px; letter-spacing: -0.02em; line-height: .9; white-space: nowrap; }
+  .stats { display: flex; gap: 20px; margin-left: auto; }
+  .stats div { display: flex; flex-direction: column; align-items: flex-end; }
+  .stats dt { font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted-dark); }
+  .stats dd { font-family: var(--display); font-size: 20px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  #sRoas { color: var(--pink); }
+
+  /* Stage */
+  #stage { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  #cv { display: block; touch-action: none; border: 2px solid var(--ink); }
+  #toast { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); max-width: min(92%, 520px);
+    background: var(--ink); color: var(--paper); padding: 10px 16px; font-weight: 600; font-size: 15px;
+    line-height: 1.35; text-align: center; opacity: 0; transition: opacity 160ms ease-out; pointer-events: none; }
+  #toast.show { opacity: 1; }
+
+  #panel { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); width: min(92%, 360px);
+    background: var(--paper); border: 2px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); padding: 16px; display: none; }
+  #panel.show { display: block; }
+  #panel.top { bottom: auto; top: 12px; }
+  #panel h3 { font-family: var(--display); font-size: 20px; letter-spacing: -0.02em; text-transform: uppercase; }
+  #panel p { font-size: 15px; line-height: 1.4; margin: 4px 0 12px; }
+  #panel .row { display: flex; gap: 8px; }
+  #panel .x { position: absolute; top: 8px; right: 10px; background: none; border: 0; font-size: 22px; line-height: 1; padding: 4px; }
+
+  /* Buttons */
+  .btn { border: 2px solid var(--ink); background: transparent; padding: 10px 14px; font-weight: 600;
+    font-size: 14px; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; display: inline-flex;
+    align-items: center; justify-content: center; gap: 6px; transition: background 120ms ease-out, color 120ms ease-out; }
+  .btn:hover { background: var(--ink); color: var(--paper); }
+  .btn.primary { background: var(--cobalt); color: var(--white); }
+  .btn.primary:hover { background: var(--ink); }
+  .btn.dark { background: var(--ink); color: var(--paper); }
+  .btn.dark:hover { background: var(--cobalt); color: var(--white); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn:disabled:hover { background: transparent; color: var(--ink); }
+  .btn.primary:disabled:hover { background: var(--cobalt); color: var(--white); }
+
+  /* Bottom bar */
+  #bar { display: flex; gap: 8px; padding: 8px; padding-bottom: max(8px, env(safe-area-inset-bottom));
+    border-top: 2px solid var(--ink); background: var(--paper); }
+  #picks { display: flex; gap: 8px; flex: 1; min-width: 0; }
+  .pick { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 10px; border: 2px solid var(--ink);
+    background: var(--paper); padding: 8px 10px; text-align: left; transition: background 120ms ease-out, color 120ms ease-out; }
+  .pick svg { flex: none; width: 26px; height: 26px; }
+  .pick .nm { display: block; font-weight: 600; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pick .ct { display: block; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .pick .k { margin-left: auto; font-size: 11px; color: var(--muted); border: 1px solid var(--muted); padding: 0 5px; }
+  .pick[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .pick[aria-pressed="true"] .k { color: var(--muted-dark); border-color: var(--muted-dark); }
+  .pick.poor .ct { text-decoration: line-through; }
+  #actions { display: flex; gap: 8px; }
+  #startBtn { min-width: 150px; }
+  #speedBtn { min-width: 56px; }
+
+  #helpBtn { flex: none; border: 2px solid var(--paper); background: transparent; color: var(--paper);
+    font-weight: 600; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; padding: 6px 10px; }
+  #helpBtn:hover { background: var(--paper); color: var(--ink); }
+  #helpBtn:focus-visible { outline-color: var(--pink); }
+  #helpBtn .short { display: none; }
+  .steps { margin: 8px 0 16px 0; padding-left: 0; list-style: none; counter-reset: s; }
+  .steps li { counter-increment: s; position: relative; padding: 6px 0 6px 40px; font-size: 16px; line-height: 1.45; }
+  .steps li::before { content: counter(s); position: absolute; left: 0; top: 6px; width: 28px; height: 28px; background: var(--ink);
+    color: var(--paper); font-family: var(--display); font-size: 15px; display: flex; align-items: center; justify-content: center; }
+  .card h3 { font-family: var(--display); font-size: 22px; letter-spacing: -0.02em; text-transform: uppercase; margin: 24px 0 4px; }
+  .legend .val { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 8px; }
+  .tips { list-style: none; margin: 8px 0; }
+  .tips li { padding: 6px 0 6px 22px; position: relative; font-size: 16px; line-height: 1.45; }
+  .tips li::before { content: ""; position: absolute; left: 0; top: 13px; width: 10px; height: 10px; background: var(--cobalt); }
+  kbd { font-family: var(--body); font-weight: 600; font-size: 13px; border: 2px solid var(--ink); padding: 0 6px; }
+  @media (max-width: 760px) {
+    #helpBtn { padding: 4px 9px; font-size: 15px; }
+    #helpBtn .long { display: none; }
+    #helpBtn .short { display: inline; }
+    #hud { padding: 8px 10px; gap: 8px; }
+    .brand { display: none; }
+    .stats { gap: 0; margin: 0; width: 100%; justify-content: space-between; }
+    .stats dt { font-size: 10px; letter-spacing: .08em; }
+    .stats dd { font-size: 17px; }
+    #bar { flex-direction: column; }
+    .pick { flex-direction: column; gap: 2px; padding: 6px 2px; text-align: center; }
+    .pick .nm { font-size: 10px; letter-spacing: .04em; max-width: 100%; }
+    .pick .ct { font-size: 12px; }
+    .pick .k { display: none; }
+    .pick svg { width: 22px; height: 22px; }
+    #startBtn { flex: 1; }
+  }
+
+  /* Overlays */
+  .overlay { position: fixed; inset: 0; background: rgba(17,17,17,.72); display: none; overflow-y: auto; padding: 24px 16px; z-index: 10; }
+  .overlay.show { display: block; }
+  .card { background: var(--paper); border: 2px solid var(--ink); box-shadow: 6px 6px 0 var(--ink);
+    max-width: 560px; margin: 0 auto; padding: 32px; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase;
+    border: 2px solid var(--ink); padding: 2px 8px; }
+  .card h1 { font-family: var(--display); font-size: clamp(48px, 13vw, 88px); line-height: .9; letter-spacing: -0.02em; margin: 16px 0 20px; }
+  .card h2 { font-family: var(--display); font-size: clamp(32px, 9vw, 52px); line-height: .9; letter-spacing: -0.02em; margin: 16px 0 16px; text-transform: uppercase; }
+  .card p { font-size: 17px; line-height: 1.5; margin-bottom: 12px; }
+  .card .small { font-size: 14px; color: var(--muted); }
+  .scribble { position: relative; display: inline-block; }
+  .scribble svg { position: absolute; left: -2%; bottom: -14px; width: 104%; height: 18px; }
+  .legend { list-style: none; margin: 16px 0; border-top: 2px solid var(--ink); }
+  .legend li { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 2px solid var(--ink); font-size: 16px; line-height: 1.35; }
+  .legend svg { flex: none; width: 28px; height: 28px; }
+  .legend b { font-weight: 600; text-transform: uppercase; letter-spacing: .06em; font-size: 14px; }
+  .cta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
+  .cta .btn.primary { padding: 14px 28px; font-size: 16px; }
+
+  .score { display: flex; align-items: flex-end; gap: 16px; margin: 8px 0 4px; }
+  .score .num { position: relative; font-family: var(--display); font-size: clamp(72px, 22vw, 120px); line-height: .85; letter-spacing: -0.03em; }
+  .score.crowned { margin-top: 52px; }
+  .score .num .crown { position: absolute; left: 6%; top: -50px; transform: rotate(-6deg); width: 90px; height: 48px; display: none; }
+  .score .lbl { font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; padding-bottom: 8px; }
+  .verdict { font-weight: 600; }
+  .mini { display: grid; grid-template-columns: repeat(4, 1fr); border: 2px solid var(--ink); margin: 16px 0; }
+  .mini div { padding: 8px; border-right: 2px solid var(--ink); }
+  .mini div:last-child { border-right: 0; }
+  .mini dt { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .mini dd { font-family: var(--display); font-size: 18px; font-variant-numeric: tabular-nums; }
+  .real { background: var(--ink); color: var(--paper); padding: 24px; margin: 20px -8px 0; }
+  .real .tag { border-color: var(--paper); }
+  .real p { margin: 12px 0 8px; }
+  .real ul { list-style: none; }
+  .real li { padding: 8px 0 8px 22px; position: relative; font-size: 16px; line-height: 1.45; border-top: 1px solid #333; }
+  .real li::before { content: ""; position: absolute; left: 0; top: 15px; width: 10px; height: 10px; background: var(--pink); }
+  .real a { color: var(--pink); text-underline-offset: 2px; }
+  .real a:hover { color: var(--paper); }
+  .foot { margin-top: 16px; font-size: 13px; color: var(--muted); }
+  .foot a { color: var(--cobalt); text-underline-offset: 2px; }
+  @media (max-width: 520px) {
+    .card { padding: 22px; }
+    .mini { grid-template-columns: repeat(2, 1fr); }
+    .mini div:nth-child(2) { border-right: 0; }
+    .mini div:nth-child(-n+2) { border-bottom: 2px solid var(--ink); }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="brand">FUNNEL<br>DEFENSE</div>
+    <button id="helpBtn" aria-label="How to play"><span class="long">How to play</span><span class="short">?</span></button>
+    <dl class="stats" aria-live="polite">
+      <div><dt>Budget</dt><dd id="sBudget">$0</dd></div>
+      <div><dt>Revenue</dt><dd id="sRevenue">$0</dd></div>
+      <div><dt>ROAS</dt><dd id="sRoas">–</dd></div>
+      <div><dt>Lost</dt><dd id="sLost">0/20</dd></div>
+      <div><dt>Campaign</dt><dd id="sWave">0/10</dd></div>
+    </dl>
+  </header>
+
+  <main id="stage">
+    <canvas id="cv" aria-label="Game board. Leads walk the path; place channels on empty squares."></canvas>
+    <div id="toast" role="status"></div>
+    <div id="panel" role="dialog" aria-label="Channel details">
+      <button class="x" id="panelX" aria-label="Close">×</button>
+      <h3 id="pName"></h3>
+      <p id="pDesc"></p>
+      <div class="row">
+        <button class="btn primary" id="pUp"></button>
+        <button class="btn" id="pSell"></button>
+      </div>
+    </div>
+  </main>
+
+  <footer id="bar">
+    <div id="picks"></div>
+    <div id="actions">
+      <button class="btn primary" id="startBtn">Start campaign 1</button>
+      <button class="btn" id="speedBtn" aria-label="Game speed">1x</button>
+    </div>
+  </footer>
+</div>
+
+<!-- Intro -->
+<div class="overlay show" id="intro">
+  <div class="card">
+    <span class="tag">A marketing game by Anthony Zazo</span>
+    <h1>FUNNEL<br><span class="scribble">DEFENSE<svg viewBox="0 0 300 18" preserveAspectRatio="none" aria-hidden="true"><path d="M3 11 C 40 4, 80 15, 120 8 S 200 4, 240 10 S 285 13, 297 6" fill="none" stroke="#F27FB2" stroke-width="5" stroke-linecap="round"/></svg></span></h1>
+    <p>Leads walk through your funnel. Spend your budget on channels to turn them into customers before they walk out.</p>
+    <p>Your score is <b>ROAS</b>: revenue divided by ad spend. Budget you don't spend helps your score.</p>
+    <ul class="legend" id="legend"></ul>
+    <p class="small">Lose 20 leads and the pipeline dries up. Get through 10 campaigns to win. Tap a channel, then tap an empty square. Tap a placed channel to upgrade or cut it.</p>
+    <div class="cta"><button class="btn primary" id="playBtn">Play</button><button class="btn" id="introHelp">How to play</button></div>
+    <p class="foot">Built by Anthony Zazo with Claude. <a href="https://anthonyzazo.com">anthonyzazo.com</a></p>
+  </div>
+</div>
+
+<!-- How to play -->
+<div class="overlay" id="help" role="dialog" aria-labelledby="helpTitle">
+  <div class="card">
+    <span class="tag">Game paused</span>
+    <h2 id="helpTitle">How to play</h2>
+    <p>Turn leads into customers before they reach the end of the path. Get through 10 campaigns without losing 20 leads.</p>
+    <ol class="steps">
+      <li>Pick a channel from the bar at the bottom.</li>
+      <li>Tap an empty square next to the path to place it. The dashed circle shows its range.</li>
+      <li>Press <b>Start campaign</b>. Your channels work on their own when leads come in range.</li>
+      <li>Converted leads pay you revenue and new budget. Spend it on more channels between campaigns.</li>
+      <li>Tap a placed channel to upgrade it once, or cut it to get half its cost back.</li>
+    </ol>
+
+    <h3>Your score: ROAS</h3>
+    <p>ROAS is revenue divided by ad spend. Every channel and upgrade you buy counts as spend. Budget you never spend doesn't count, so the less you need to win, the higher your score. You get $25 of new budget after each campaign.</p>
+
+    <h3>Channels</h3>
+    <ul class="legend" id="helpChannels"></ul>
+
+    <h3>Leads</h3>
+    <ul class="legend" id="helpLeads"></ul>
+
+    <h3>Tips</h3>
+    <ul class="tips">
+      <li>Bends in the path keep leads in range longer. Build there.</li>
+      <li>Put Retargeting just before Paid Search or Email so slowed leads take more hits.</li>
+      <li>Build Attribution before campaign 3. Phone leads are worth twice a regular visitor.</li>
+      <li>Don't overbuild early. Campaigns 1 and 2 are easy.</li>
+      <li>Use the 2x button to speed things up once your setup works.</li>
+    </ul>
+
+    <h3>Keyboard</h3>
+    <p><kbd>1</kbd> to <kbd>4</kbd> pick a channel. <kbd>Space</kbd> starts a campaign. <kbd>F</kbd> changes speed. <kbd>Esc</kbd> cancels. <kbd>H</kbd> opens this screen.</p>
+
+    <div class="cta"><button class="btn primary" id="helpClose">Back to the game</button></div>
+  </div>
+</div>
+
+<!-- End -->
+<div class="overlay" id="end">
+  <div class="card">
+    <span class="tag" id="eTag">Game over</span>
+    <h2 id="eTitle"></h2>
+    <div class="score" id="eScore">
+      <div class="num"><svg class="crown" id="crown" viewBox="0 0 90 48" aria-hidden="true"><path d="M8 42 L12 10 L30 30 L45 4 L58 30 L78 8 L82 42 Z" fill="none" stroke="#111" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M10 44 L84 42" stroke="#111" stroke-width="4" stroke-linecap="round"/></svg><span id="eRoas">0x</span></div>
+      <div class="lbl">Your ROAS</div>
+    </div>
+    <p class="verdict" id="eVerdict"></p>
+    <dl class="mini">
+      <div><dt>Revenue</dt><dd id="eRev"></dd></div>
+      <div><dt>Ad spend</dt><dd id="eSpend"></dd></div>
+      <div><dt>Converted</dt><dd id="eConv"></dd></div>
+      <div><dt>Best ROAS</dt><dd id="eBest"></dd></div>
+    </dl>
+    <div class="cta">
+      <button class="btn primary" id="againBtn">Play again</button>
+    </div>
+    <div class="real">
+      <span class="tag">The real version</span>
+      <p>I ran online marketing at ePlastics for 10 years. Here's what happened there:</p>
+      <ul>
+        <li>I more than doubled ROAS, from about 2x to over 4x.</li>
+        <li>I cut ad spend 50% over two years while keeping online sales flat.</li>
+        <li>I tied GA4, Invoca call tracking and NetSuite orders together, so phone sales got credit too. That's the Attribution channel in this game.</li>
+      </ul>
+      <p><a href="https://anthonyzazo.com">See my work at anthonyzazo.com</a> · <a href="https://www.linkedin.com/in/anthonyzazo">LinkedIn</a></p>
+    </div>
+    <p class="foot">Built with Claude as one HTML file. Also try my NetSuite game, <a href="https://anthony.business">Close the Books</a>.</p>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ---------- Config ----------
+  const C = { ink: "#111111", paper: "#EFE8DC", white: "#FFFFFF", pink: "#F27FB2", green: "#1F8F3A",
+    greenInk: "#146C2B", cobalt: "#1E40E6", muted: "#5F5D58" };
+
+  const MAPS = {
+    wide: { cols: 16, rows: 9, pts: [[-1,1],[3,1],[3,7],[7,7],[7,2],[11,2],[11,6],[16,6]] },
+    tall: { cols: 9, rows: 14, pts: [[1,-1],[1,3],[7,3],[7,6],[1,6],[1,10],[7,10],[7,14]] }
+  };
+
+  const TOWERS = {
+    search:   { name: "Paid Search", key: "1", cost: 50, up: 60, color: C.cobalt,
+                desc: "Fast. Hits one lead at a time.",
+                lv: [{ range: 2.2, rate: 3, dmg: 4 }, { range: 2.6, rate: 4.5, dmg: 6 }] },
+    email:    { name: "Email", key: "2", cost: 80, up: 90, color: C.green,
+                desc: "Slower. Hits a whole group.",
+                lv: [{ range: 2.6, rate: 0.7, dmg: 12, splash: 1.0 }, { range: 2.9, rate: 0.85, dmg: 20, splash: 1.3 }] },
+    retarget: { name: "Retargeting", key: "3", cost: 60, up: 60, color: C.pink,
+                desc: "Slows leads down so other channels get more time.",
+                lv: [{ range: 1.8, slow: 0.45, dps: 2 }, { range: 2.2, slow: 0.6, dps: 4 }] },
+    attrib:   { name: "Attribution", key: "4", cost: 70, up: 60, color: C.ink,
+                desc: "Shows phone leads. No other channel can see them.",
+                lv: [{ range: 2.5 }, { range: 3.6 }] }
+  };
+  const ORDER = ["search", "email", "retarget", "attrib"];
+
+  const LEADS = {
+    visitor: { hp: 14, speed: 1.6, budget: 5,  rev: 15, r: .22 },
+    quick:   { hp: 8,  speed: 2.6, budget: 3,  rev: 9,  r: .16 },
+    big:     { hp: 60, speed: 0.9, budget: 18, rev: 54, r: .32 },
+    phone:   { hp: 22, speed: 1.4, budget: 10, rev: 30, r: .23 }
+  };
+
+  const WAVES = [
+    [["visitor", 8, 1.1]],
+    [["visitor", 12, 0.85]],
+    [["visitor", 8, 0.8], ["phone", 3, 1.6], ["quick", 6, 0.6]],
+    [["visitor", 12, 0.7], ["phone", 5, 1.2]],
+    [["quick", 10, 0.45], ["big", 2, 2.2], ["visitor", 10, 0.6]],
+    [["phone", 8, 0.9], ["visitor", 12, 0.55]],
+    [["quick", 18, 0.35], ["big", 4, 1.8]],
+    [["visitor", 16, 0.45], ["phone", 8, 0.8], ["big", 3, 1.6]],
+    [["big", 6, 1.3], ["quick", 16, 0.3], ["phone", 8, 0.7]],
+    [["visitor", 20, 0.35], ["quick", 14, 0.3], ["phone", 10, 0.6], ["big", 8, 1.0]]
+  ];
+  const hpMult = w => 1 + 0.3 * (w - 1) + 0.02 * (w - 1) * (w - 1);
+  const START_BUDGET = 150, MAX_LOST = 20, WAVE_BONUS = 25, SELL_BACK = 0.5;
+  const BEST_KEY = "funnelDefenseBestRoas";
+
+  // ---------- DOM ----------
+  const $ = id => document.getElementById(id);
+  const cv = $("cv"), ctx = cv.getContext("2d"), stage = $("stage");
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const icon = (type, size = 26) => {
+    const s = size;
+    if (type === "search")   return `<svg viewBox="0 0 26 26"><rect x="3" y="3" width="20" height="20" fill="${C.cobalt}" stroke="${C.ink}" stroke-width="2"/></svg>`;
+    if (type === "email")    return `<svg viewBox="0 0 26 26"><circle cx="13" cy="13" r="10" fill="${C.green}" stroke="${C.ink}" stroke-width="2"/></svg>`;
+    if (type === "retarget") return `<svg viewBox="0 0 26 26"><path d="M13 3 L24 23 L2 23 Z" fill="${C.pink}" stroke="${C.ink}" stroke-width="2" stroke-linejoin="miter"/></svg>`;
+    return `<svg viewBox="0 0 26 26"><path d="M2 20 A11 11 0 0 1 24 20 Z" fill="${C.ink}"/><circle cx="13" cy="15" r="3" fill="${C.paper}"/></svg>`;
+  };
+
+  // Picker + legend
+  const picks = $("picks");
+  ORDER.forEach(t => {
+    const T = TOWERS[t];
+    const b = document.createElement("button");
+    b.className = "pick"; b.dataset.type = t; b.setAttribute("aria-pressed", "false");
+    b.innerHTML = `${icon(t)}<span><span class="nm">${T.name}</span><span class="ct">$${T.cost}</span></span><span class="k">${T.key}</span>`;
+    b.addEventListener("click", () => selectType(t));
+    picks.appendChild(b);
+    const li = document.createElement("li");
+    li.innerHTML = `${icon(t)}<span><b>${T.name}</b><br>${T.desc}</span>`;
+    $("legend").appendChild(li);
+    const li2 = document.createElement("li");
+    li2.innerHTML = `${icon(t)}<span><b>${T.name}</b><br>${T.desc}</span><span class="val">$${T.cost}</span>`;
+    $("helpChannels").appendChild(li2);
+  });
+  const leadIcon = t => {
+    if (t === "visitor") return `<svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="8" fill="${C.ink}"/></svg>`;
+    if (t === "quick")   return `<svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="6" fill="${C.paper}" stroke="${C.ink}" stroke-width="2.5"/></svg>`;
+    if (t === "big")     return `<svg viewBox="0 0 28 28"><rect x="3" y="3" width="22" height="22" fill="${C.ink}"/></svg>`;
+    return `<svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="8" fill="${C.ink}"/><path d="M9.6 13 A4.5 4.5 0 0 1 18.4 13" fill="none" stroke="${C.paper}" stroke-width="2" stroke-linecap="round"/><circle cx="14" cy="14" r="12" fill="none" stroke="${C.ink}" stroke-width="1.5" stroke-dasharray="3 3"/></svg>`;
+  };
+  [["visitor", "Visitor", "Average speed and value."],
+   ["quick", "Quick clicker", "Fast, easy to convert, worth less."],
+   ["big", "Enterprise buyer", "Slow and tough. Worth the most."],
+   ["phone", "Phone lead", "Hidden until Attribution is in range. Shows as a faint dotted outline."]]
+  .forEach(([t, name, desc]) => {
+    const li = document.createElement("li");
+    li.innerHTML = `${leadIcon(t)}<span><b>${name}</b><br>${desc}</span><span class="val">+$${LEADS[t].rev}</span>`;
+    $("helpLeads").appendChild(li);
+  });
+
+  // ---------- State ----------
+  let S, cell = 40, dpr = 1, path = null;
+
+  function buildPath(map) {
+    const pts = map.pts.map(([c, r]) => ({ x: c + .5, y: r + .5 }));
+    const segs = []; let total = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1], len = Math.hypot(b.x - a.x, b.y - a.y);
+      segs.push({ a, b, len, start: total }); total += len;
+    }
+    const cells = new Set();
+    for (let i = 0; i < map.pts.length - 1; i++) {
+      let [c, r] = map.pts[i]; const [c2, r2] = map.pts[i + 1];
+      const dc = Math.sign(c2 - c), dr = Math.sign(r2 - r);
+      while (true) {
+        if (c >= 0 && r >= 0 && c < map.cols && r < map.rows) cells.add(c + "," + r);
+        if (c === c2 && r === r2) break;
+        c += dc; r += dr;
+      }
+    }
+    return { pts, segs, total, cells };
+  }
+
+  function posAt(d) {
+    for (const s of path.segs) {
+      if (d <= s.start + s.len) {
+        const t = (d - s.start) / s.len;
+        return { x: s.a.x + (s.b.x - s.a.x) * t, y: s.a.y + (s.b.y - s.a.y) * t };
+      }
+    }
+    const l = path.pts[path.pts.length - 1]; return { x: l.x, y: l.y };
+  }
+
+  function newGame() {
+    const r = stage.getBoundingClientRect();
+    const map = r.width / r.height < 0.85 ? MAPS.tall : MAPS.wide;
+    path = buildPath(map);
+    S = { map, t: 0, towers: [], leads: [], shots: [], fx: [], budget: START_BUDGET, revenue: 0, spent: 0,
+      lost: 0, converted: 0, wave: 0, waveActive: false, queue: [], spawnT: 0, speed: 1, running: true, over: false,
+      selType: null, selTower: null, hover: null, warnedPhone: false, leakedPhone: false };
+    $("speedBtn").textContent = "1x";
+    hidePanel(); selectType(null); resize(); updateHud();
+  }
+
+  // ---------- Layout ----------
+  function resize() {
+    if (!S) return;
+    const r = stage.getBoundingClientRect(), m = S.map, pad = 4;
+    cell = Math.max(10, Math.floor(Math.min((r.width - pad * 2) / m.cols, (r.height - pad * 2) / m.rows)));
+    const w = cell * m.cols, h = cell * m.rows;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.style.width = w + "px"; cv.style.height = h + "px";
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  addEventListener("resize", resize);
+
+  // ---------- UI helpers ----------
+  const money = n => "$" + Math.round(n).toLocaleString("en-US");
+  const roas = () => S.spent > 0 ? S.revenue / S.spent : 0;
+  const roasText = () => S.spent > 0 ? roas().toFixed(1) + "x" : "–";
+
+  function updateHud() {
+    $("sBudget").textContent = money(S.budget);
+    $("sRevenue").textContent = money(S.revenue);
+    $("sRoas").textContent = roasText();
+    $("sLost").textContent = S.lost + "/" + MAX_LOST;
+    $("sWave").textContent = S.wave + "/" + WAVES.length;
+    document.querySelectorAll(".pick").forEach(b => b.classList.toggle("poor", S.budget < TOWERS[b.dataset.type].cost));
+    const sb = $("startBtn");
+    if (S.waveActive) { sb.disabled = true; sb.textContent = "Campaign " + S.wave + " live"; }
+    else { sb.disabled = S.over; sb.textContent = "Start campaign " + (S.wave + 1); }
+    if (S.selTower) fillPanel();
+  }
+
+  let toastTimer = 0;
+  function toast(msg, ms = 3500) {
+    const t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), ms);
+  }
+
+  function selectType(t) {
+    if (S && t && S.selType === t) t = null;
+    if (S) { S.selType = t; if (t) { S.selTower = null; hidePanel(); } }
+    document.querySelectorAll(".pick").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.type === t)));
+    if (S && t && S.budget < TOWERS[t].cost) toast("Not enough budget for " + TOWERS[t].name + " yet. Convert more leads.");
+  }
+
+  function fillPanel() {
+    const tw = S.selTower, T = TOWERS[tw.type];
+    $("pName").textContent = T.name + (tw.level ? " (upgraded)" : "");
+    $("pDesc").textContent = T.desc;
+    const up = $("pUp");
+    if (tw.level) { up.textContent = "Maxed out"; up.disabled = true; }
+    else { up.textContent = "Upgrade " + money(T.up); up.disabled = S.budget < T.up; }
+    $("pSell").textContent = "Cut it +" + money(tw.invested * SELL_BACK);
+  }
+  function showPanel(tw) {
+    S.selTower = tw; fillPanel();
+    $("panel").classList.toggle("top", tw.r >= S.map.rows / 2);
+    $("panel").classList.add("show");
+  }
+  function hidePanel() { if (S) S.selTower = null; $("panel").classList.remove("show"); }
+  $("panelX").addEventListener("click", hidePanel);
+  $("pUp").addEventListener("click", () => {
+    const tw = S.selTower; if (!tw || tw.level) return;
+    const c = TOWERS[tw.type].up; if (S.budget < c) return;
+    S.budget -= c; S.spent += c; tw.invested += c; tw.level = 1;
+    addFx("ring", tw.c + .5, tw.r + .5, C.ink); updateHud();
+  });
+  $("pSell").addEventListener("click", () => {
+    const tw = S.selTower; if (!tw) return;
+    const back = tw.invested * SELL_BACK;
+    S.budget += back; S.spent -= back;
+    S.towers = S.towers.filter(x => x !== tw);
+    addFx("text", tw.c + .5, tw.r + .5, C.ink, "+" + money(back));
+    hidePanel(); updateHud();
+  });
+
+  // ---------- Waves ----------
+  function startWave() {
+    if (!S || S.waveActive || S.over || S.wave >= WAVES.length) return;
+    S.wave++; S.waveActive = true; S.queue = []; S.spawnT = 0.3;
+    WAVES[S.wave - 1].forEach(([type, n, gap], gi) => {
+      for (let i = 0; i < n; i++) S.queue.push({ type, gap: (i === n - 1 && gi < WAVES[S.wave - 1].length - 1) ? gap + 1.2 : gap });
+    });
+    if (S.wave === 1 && S.towers.length === 0) toast("Leads are coming. Place a channel next to the path.");
+    updateHud();
+  }
+  $("startBtn").addEventListener("click", startWave);
+  $("speedBtn").addEventListener("click", () => {
+    S.speed = S.speed === 1 ? 2 : 1; $("speedBtn").textContent = S.speed + "x";
+  });
+
+  function spawnLead(type) {
+    const L = LEADS[type], hp = Math.round(L.hp * hpMult(S.wave));
+    S.leads.push({ type, hp, maxHp: hp, dist: 0, x: 0, y: 0, slowUntil: 0, slowMul: 1, revealed: type !== "phone", dead: false, seed: Math.random() * 6.28 });
+  }
+
+  function waveCleared() {
+    S.waveActive = false;
+    if (S.wave >= WAVES.length) return endGame(true);
+    S.budget += WAVE_BONUS;
+    addFx("text", S.map.cols / 2, S.map.rows / 2, C.greenInk, "New budget +" + money(WAVE_BONUS), 1.6);
+    if (S.wave === 2 && !S.towers.some(t => t.type === "attrib")) toast("Heads up: phone leads start next campaign. You can't see them without Attribution.", 5000);
+    else toast("Campaign " + S.wave + " done. Place more channels or start the next one.");
+    updateHud();
+  }
+
+  // ---------- Simulation ----------
+  const visible = l => l.revealed;
+  const inRange = (tw, l, range) => Math.hypot(l.x - (tw.c + .5), l.y - (tw.r + .5)) <= range;
+
+  function convert(l) {
+    const L = LEADS[l.type];
+    l.dead = true; S.converted++;
+    S.budget += L.budget; S.revenue += L.rev;
+    addFx("text", l.x, l.y, C.greenInk, "+" + money(L.rev));
+  }
+  function damage(l, d) { if (l.dead) return; l.hp -= d; if (l.hp <= 0) convert(l); }
+
+  function update(dt) {
+    S.t += dt;
+    // spawn
+    if (S.waveActive && S.queue.length) {
+      S.spawnT -= dt;
+      while (S.spawnT <= 0 && S.queue.length) { const q = S.queue.shift(); spawnLead(q.type); S.spawnT += q.gap; }
+    }
+    // move
+    for (const l of S.leads) {
+      if (l.dead) continue;
+      const mul = l.slowUntil > S.t ? l.slowMul : 1;
+      l.dist += LEADS[l.type].speed * mul * dt;
+      if (l.dist >= path.total) {
+        l.dead = true; S.lost++;
+        const end = path.pts[path.pts.length - 1];
+        addFx("text", Math.min(end.x, S.map.cols - .6), Math.min(end.y, S.map.rows - .6), C.ink, "Lost");
+        if (!l.revealed && !S.leakedPhone) { S.leakedPhone = true; toast("A phone lead slipped through untracked. Build Attribution to see them.", 5000); }
+        if (S.lost >= MAX_LOST) { endGame(false); return; }
+        continue;
+      }
+      const p = posAt(l.dist); l.x = p.x; l.y = p.y;
+      if (l.slowUntil <= S.t) l.slowMul = 1;
+    }
+    // towers
+    for (const tw of S.towers) {
+      const P = TOWERS[tw.type].lv[tw.level];
+      if (tw.type === "attrib") {
+        for (const l of S.leads) if (!l.dead && !l.revealed && inRange(tw, l, P.range)) { l.revealed = true; addFx("ring", l.x, l.y, C.ink); }
+      } else if (tw.type === "retarget") {
+        tw.cd -= dt;
+        let any = false;
+        for (const l of S.leads) {
+          if (l.dead || !visible(l) || !inRange(tw, l, P.range)) continue;
+          any = true;
+          l.slowMul = Math.min(l.slowUntil > S.t ? l.slowMul : 1, 1 - P.slow); l.slowUntil = S.t + 0.25;
+          damage(l, P.dps * dt);
+        }
+        if (any && tw.cd <= 0) { tw.cd = 1; addFx("pulse", tw.c + .5, tw.r + .5, C.pink, null, 0.6, P.range); }
+      } else {
+        tw.cd -= dt;
+        if (tw.cd > 0) continue;
+        let best = null;
+        for (const l of S.leads) if (!l.dead && visible(l) && inRange(tw, l, P.range) && (!best || l.dist > best.dist)) best = l;
+        if (best) {
+          tw.cd = 1 / P.rate; tw.aim = Math.atan2(best.y - (tw.r + .5), best.x - (tw.c + .5));
+          S.shots.push({ type: tw.type, x: tw.c + .5, y: tw.r + .5, target: best, tx: best.x, ty: best.y,
+            speed: tw.type === "search" ? 12 : 8, dmg: P.dmg, splash: P.splash || 0 });
+        }
+      }
+    }
+    // shots
+    for (const s of S.shots) {
+      if (s.target && !s.target.dead) { s.tx = s.target.x; s.ty = s.target.y; }
+      else if (s.type === "search") { s.done = true; continue; }
+      const dx = s.tx - s.x, dy = s.ty - s.y, d = Math.hypot(dx, dy), step = s.speed * dt;
+      if (d <= step || d < 0.12) {
+        s.done = true;
+        if (s.type === "search") damage(s.target, s.dmg);
+        else {
+          addFx("burst", s.tx, s.ty, C.green, null, 0.35, s.splash);
+          for (const l of S.leads) if (!l.dead && visible(l) && Math.hypot(l.x - s.tx, l.y - s.ty) <= s.splash) damage(l, s.dmg);
+        }
+      } else { s.x += dx / d * step; s.y += dy / d * step; }
+    }
+    S.shots = S.shots.filter(s => !s.done);
+    S.leads = S.leads.filter(l => !l.dead);
+    // fx
+    for (const f of S.fx) f.age += dt;
+    S.fx = S.fx.filter(f => f.age < f.life);
+    if (S.waveActive && !S.queue.length && !S.leads.length) waveCleared();
+  }
+
+  function addFx(kind, x, y, color, text = null, life = 0.9, size = 0) {
+    if (reduceMotion && (kind === "ring" || kind === "pulse")) return;
+    S.fx.push({ kind, x, y, color, text, life, size, age: 0 });
+  }
+
+  // ---------- End ----------
+  function endGame(won) {
+    S.over = true; S.waveActive = false; S.running = false; hidePanel(); selectType(null);
+    const r = roas();
+    let best = parseFloat(localStorage.getItem(BEST_KEY) || "0");
+    if (won && r > best) { best = r; try { localStorage.setItem(BEST_KEY, String(r)); } catch (e) {} }
+    $("eTag").textContent = won ? "You won" : "Game over";
+    $("eTitle").textContent = won ? "The funnel held." : "The pipeline dried up.";
+    $("eRoas").textContent = S.spent > 0 ? r.toFixed(1) + "x" : "0x";
+    const crowned = won && r >= 4;
+    $("crown").style.display = crowned ? "block" : "none";
+    $("eScore").classList.toggle("crowned", crowned);
+    let v;
+    if (!won) v = "You lost " + MAX_LOST + " leads in campaign " + S.wave + ". Try more channels near the bends, where leads stay in range longer.";
+    else if (r >= 4) v = "4x or better. That's where I got to in real life.";
+    else if (r >= 2) v = "Solid. Now find the waste. Every dollar you don't need to spend raises ROAS.";
+    else v = "The funnel held, but you overspent. Try fewer, better-placed channels.";
+    $("eVerdict").textContent = v;
+    $("eRev").textContent = money(S.revenue);
+    $("eSpend").textContent = money(S.spent);
+    $("eConv").textContent = S.converted;
+    $("eBest").textContent = best > 0 ? best.toFixed(1) + "x" : "–";
+    updateHud();
+    setTimeout(() => { $("end").classList.add("show"); $("end").scrollTop = 0; $("againBtn").focus(); }, 600);
+  }
+  $("againBtn").addEventListener("click", () => { $("end").classList.remove("show"); newGame(); });
+  $("playBtn").addEventListener("click", () => {
+    $("intro").classList.remove("show");
+    newGame();
+    toast("Tap a channel below, then tap an empty square next to the path. Then start campaign 1.", 5000);
+  });
+
+  // ---------- How to play ----------
+  let helpFrom = null;
+  function openHelp() {
+    helpFrom = document.activeElement;
+    if (S) S.paused = true;
+    $("help").classList.add("show"); $("help").scrollTop = 0; $("helpClose").focus({ preventScroll: true });
+  }
+  function closeHelp() {
+    $("help").classList.remove("show");
+    if (S) S.paused = false;
+    if (helpFrom && helpFrom !== document.body && helpFrom.focus) helpFrom.focus(); else $("helpClose").blur();
+  }
+  $("helpBtn").addEventListener("click", openHelp);
+  $("introHelp").addEventListener("click", openHelp);
+  $("helpClose").addEventListener("click", closeHelp);
+  $("help").addEventListener("click", e => { if (e.target === $("help")) closeHelp(); });
+  addEventListener("keydown", e => {
+    const open = $("help").classList.contains("show");
+    if (open && e.key === "Escape") { e.stopImmediatePropagation(); closeHelp(); }
+    else if (!open && (e.key === "h" || e.key === "H") && !$("end").classList.contains("show")) openHelp();
+  }, true);
+
+  // ---------- Input ----------
+  function cellAt(e) {
+    const r = cv.getBoundingClientRect();
+    const c = Math.floor((e.clientX - r.left) / cell), rr = Math.floor((e.clientY - r.top) / cell);
+    if (c < 0 || rr < 0 || c >= S.map.cols || rr >= S.map.rows) return null;
+    return { c, r: rr };
+  }
+  const towerAt = (c, r) => S.towers.find(t => t.c === c && t.r === r);
+  const buildable = (c, r) => !path.cells.has(c + "," + r) && !towerAt(c, r);
+
+  cv.addEventListener("pointermove", e => { if (S) S.hover = cellAt(e); });
+  cv.addEventListener("pointerleave", () => { if (S) S.hover = null; });
+  cv.addEventListener("pointerdown", e => {
+    if (!S || S.over) return;
+    const at = cellAt(e); if (!at) return;
+    S.hover = e.pointerType === "mouse" ? at : null;
+    const existing = towerAt(at.c, at.r);
+    if (existing) { selectType(null); showPanel(existing); return; }
+    if (S.selType) {
+      const T = TOWERS[S.selType];
+      if (!buildable(at.c, at.r)) { toast("Leads walk there. Pick an empty square."); return; }
+      if (S.budget < T.cost) { toast("Not enough budget. Convert more leads first."); return; }
+      S.budget -= T.cost; S.spent += T.cost;
+      S.towers.push({ type: S.selType, c: at.c, r: at.r, level: 0, cd: 0, invested: T.cost, aim: 0 });
+      addFx("ring", at.c + .5, at.r + .5, C.ink);
+      if (S.budget < T.cost) selectType(null);
+      updateHud();
+      return;
+    }
+    hidePanel();
+  });
+
+  addEventListener("keydown", e => {
+    if (!S || S.over || $("intro").classList.contains("show") || $("help").classList.contains("show")) return;
+    const t = ORDER.find(k => TOWERS[k].key === e.key);
+    if (t) { selectType(t); return; }
+    if (e.key === " " && document.activeElement?.tagName !== "BUTTON") { e.preventDefault(); startWave(); }
+    if (e.key === "Escape") { selectType(null); hidePanel(); }
+    if (e.key === "f" || e.key === "F") $("speedBtn").click();
+  });
+
+  // ---------- Drawing ----------
+  function drawTower(type, x, y, s, level, alpha = 1) {
+    ctx.save(); ctx.globalAlpha = alpha; ctx.lineWidth = 2; ctx.strokeStyle = C.ink;
+    const h = s / 2;
+    if (type === "search") { ctx.fillStyle = C.cobalt; ctx.fillRect(x - h, y - h, s, s); ctx.strokeRect(x - h, y - h, s, s); }
+    else if (type === "email") { ctx.fillStyle = C.green; ctx.beginPath(); ctx.arc(x, y, h, 0, 7); ctx.fill(); ctx.stroke(); }
+    else if (type === "retarget") { ctx.fillStyle = C.pink; ctx.beginPath(); ctx.moveTo(x, y - h); ctx.lineTo(x + h, y + h * .8); ctx.lineTo(x - h, y + h * .8); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    else { ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(x, y + h * .45, h, Math.PI, 0); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = C.paper; ctx.beginPath(); ctx.arc(x, y + h * .1, h * .25, 0, 7); ctx.fill(); }
+    if (level) { // upgrade badge
+      const b = Math.max(10, s * .36);
+      ctx.fillStyle = C.ink; ctx.fillRect(x + h - b * .6, y - h - b * .4, b, b);
+      ctx.fillStyle = C.paper; ctx.font = `600 ${Math.round(b * .8)}px Jost, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("2", x + h - b * .1, y - h + b * .1);
+    }
+    ctx.restore();
+  }
+
+  function rangeCircle(x, y, r, color = C.ink) {
+    ctx.save(); ctx.fillStyle = "rgba(17,17,17,.05)"; ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.setLineDash([6, 5]);
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore();
+  }
+
+  function draw() {
+    if (!S) return;
+    const m = S.map, W = m.cols * cell, H = m.rows * cell, k = cell;
+    ctx.fillStyle = C.paper; ctx.fillRect(0, 0, W, H);
+    // grid
+    ctx.strokeStyle = "rgba(17,17,17,.07)"; ctx.lineWidth = 1; ctx.beginPath();
+    for (let c = 1; c < m.cols; c++) { ctx.moveTo(c * k + .5, 0); ctx.lineTo(c * k + .5, H); }
+    for (let r = 1; r < m.rows; r++) { ctx.moveTo(0, r * k + .5); ctx.lineTo(W, r * k + .5); }
+    ctx.stroke();
+    // path
+    ctx.fillStyle = "rgba(17,17,17,.12)";
+    for (const key of path.cells) { const [c, r] = key.split(",").map(Number); ctx.fillRect(c * k, r * k, k, k); }
+    ctx.save(); ctx.strokeStyle = "rgba(17,17,17,.35)"; ctx.lineWidth = 2; ctx.setLineDash([4, 8]);
+    ctx.beginPath(); path.pts.forEach((p, i) => i ? ctx.lineTo(p.x * k, p.y * k) : ctx.moveTo(p.x * k, p.y * k)); ctx.stroke(); ctx.restore();
+    // entry / exit tags
+    const tag = (txt, x, y) => {
+      ctx.save(); ctx.font = `600 ${Math.max(10, Math.round(k * .24))}px Jost, sans-serif`;
+      const w = ctx.measureText(txt).width + 10, h = Math.max(16, k * .36);
+      x = Math.max(2, Math.min(W - w - 2, x - w / 2)); y = Math.max(2, Math.min(H - h - 2, y - h / 2));
+      ctx.fillStyle = C.ink; ctx.fillRect(x, y, w, h); ctx.fillStyle = C.paper; ctx.textBaseline = "middle"; ctx.fillText(txt, x + 5, y + h / 2 + 1); ctx.restore();
+    };
+    const p0 = path.pts[0], pn = path.pts[path.pts.length - 1];
+    const inside = a => ({ x: Math.max(.5, Math.min(m.cols - .5, a.x)), y: Math.max(.5, Math.min(m.rows - .5, a.y)) });
+    const s0 = inside(p0), s1 = inside(pn);
+    tag("AD CLICK", s0.x * k, s0.y * k - k * .62 < 0 ? s0.y * k + k * .62 : s0.y * k - k * .62);
+    tag("LOST", s1.x * k, s1.y * k - k * .62 < 0 ? s1.y * k + k * .62 : s1.y * k - k * .62);
+
+    // towers
+    for (const tw of S.towers) drawTower(tw.type, (tw.c + .5) * k, (tw.r + .5) * k, k * .64, tw.level);
+    // selected range
+    if (S.selTower) {
+      const tw = S.selTower;
+      rangeCircle((tw.c + .5) * k, (tw.r + .5) * k, TOWERS[tw.type].lv[tw.level].range * k);
+      ctx.strokeStyle = C.ink; ctx.lineWidth = 3; ctx.strokeRect(tw.c * k + 1.5, tw.r * k + 1.5, k - 3, k - 3);
+    }
+    // placement ghost
+    if (S.selType && S.hover && !S.over) {
+      const { c, r } = S.hover, x = (c + .5) * k, y = (r + .5) * k;
+      if (buildable(c, r)) { rangeCircle(x, y, TOWERS[S.selType].lv[0].range * k); drawTower(S.selType, x, y, k * .64, 0, .55); }
+      else if (!towerAt(c, r)) { ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(c * k + 8, r * k + 8); ctx.lineTo((c + 1) * k - 8, (r + 1) * k - 8); ctx.moveTo((c + 1) * k - 8, r * k + 8); ctx.lineTo(c * k + 8, (r + 1) * k - 8); ctx.stroke(); }
+    }
+
+    // leads
+    for (const l of S.leads) {
+      const L = LEADS[l.type], x = l.x * k, y = l.y * k, rad = L.r * k;
+      ctx.save();
+      if (!l.revealed) {
+        ctx.globalAlpha = .22 + .08 * Math.sin(S.t * 5 + l.seed);
+        ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.stroke(); ctx.restore(); continue;
+      }
+      if (l.slowUntil > S.t) { ctx.strokeStyle = C.pink; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, rad + 4, 0, 7); ctx.stroke(); }
+      ctx.fillStyle = C.ink;
+      if (l.type === "big") ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+      else if (l.type === "quick") { ctx.fillStyle = C.paper; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fill(); ctx.stroke(); }
+      else { ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fill(); }
+      if (l.type === "phone") { // handset glyph
+        ctx.strokeStyle = C.paper; ctx.lineWidth = Math.max(1.5, rad * .22); ctx.lineCap = "round";
+        ctx.beginPath(); ctx.arc(x, y + rad * .15, rad * .5, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+      }
+      if (l.hp < l.maxHp) {
+        const bw = Math.max(rad * 2.2, 18), bh = 4, bx = x - bw / 2, by = y - rad - 9;
+        ctx.fillStyle = C.ink; ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+        ctx.fillStyle = C.green; ctx.fillRect(bx, by, bw * (1 - l.hp / l.maxHp), bh);
+      }
+      ctx.restore();
+    }
+
+    // shots
+    for (const s of S.shots) {
+      if (s.type === "search") { ctx.fillStyle = C.cobalt; ctx.fillRect(s.x * k - 3, s.y * k - 3, 6, 6); }
+      else { ctx.fillStyle = C.green; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(s.x * k, s.y * k, 5, 0, 7); ctx.fill(); ctx.stroke(); }
+    }
+
+    // fx
+    for (const f of S.fx) {
+      const t = f.age / f.life, x = f.x * k, y = f.y * k;
+      ctx.save(); ctx.globalAlpha = 1 - t;
+      if (f.kind === "text") {
+        ctx.fillStyle = f.color; ctx.font = `600 ${Math.max(12, Math.round(k * .3))}px Jost, sans-serif`; ctx.textAlign = "center";
+        ctx.fillText(f.text, x, y - 10 - t * k * .6);
+      } else if (f.kind === "ring") {
+        ctx.strokeStyle = f.color; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, k * (.3 + t * .4), 0, 7); ctx.stroke();
+      } else if (f.kind === "pulse") {
+        ctx.globalAlpha = (1 - t) * .7; ctx.strokeStyle = f.color; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, f.size * k * t, 0, 7); ctx.stroke();
+      } else if (f.kind === "burst") {
+        ctx.globalAlpha = (1 - t) * .5; ctx.fillStyle = f.color; ctx.beginPath(); ctx.arc(x, y, f.size * k * (.5 + t * .5), 0, 7); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  // ---------- Loop ----------
+  let last = performance.now(), hudAt = 0;
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (S && S.running && !S.over && !S.paused) {
+      for (let i = 0; i < S.speed; i++) { update(dt); if (S.over) break; }
+      if (!S.over && now - hudAt > 100) { hudAt = now; updateHud(); }
+    }
+    draw();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+<script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments);};</script>
+<script defer src="/5235502e13ddd387/script.js"></script>
+</body>
+</html>
